@@ -13,7 +13,7 @@ jobs:
       - name: Wait so scan-fast finishes first
         uses: docker://alpine:latest
         shell: sh
-        run: sleep 150
+        run: sleep 10
       - id: make-input
         name: Emit subject (high=1)
         uses: docker://alpine:latest
@@ -62,7 +62,7 @@ jobs:
       - name: Wait so the new evaluation lands during polling
         uses: docker://alpine:latest
         shell: sh
-        run: sleep 60
+        run: sleep 10
       - id: make-input
         name: Emit subject (high=3)
         uses: docker://alpine:latest
@@ -74,7 +74,7 @@ jobs:
           cat > "$CLOUDBEES_OUTPUTS/policy-subject" << EOF
           [{
             "type": "vulnerability_scan",
-            "data": { "summary": { "by_severity": { "total": 3, "critical": 0, "high": 3, "medium": 0, "low": 0 } } },
+            "data": { "summary": { "by_severity": { "total": 5, "critical": 2, "high": 3, "medium": 0, "low": 0 } } },
             "meta": [{
               "tool": "Mock Scanner (scan-late)", "tool_version": "1.0", "tool_type": "vulnerability_scan",
               "status": "COMPLETE", "scanned_at": "2026-08-06T09:00:00Z",
@@ -89,7 +89,7 @@ jobs:
       - name: Keep run in progress so the UI keeps polling
         uses: docker://alpine:latest
         shell: sh
-        run: sleep 120
+        run: sleep 10
       - id: make-input
         name: Emit subject (high=4) so the policy does not flag it missing
         uses: docker://alpine:latest
