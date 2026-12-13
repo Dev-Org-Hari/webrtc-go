@@ -1,0 +1,104 @@
+name: pa-policy-test
+apiVersion: automation.cloudbees.io/v1alpha1
+kind: workflow
+on:
+  workflow_dispatch:
+permissions:
+  scm-token-own: read
+  scm-token-org: read
+  id-token: write
+jobs:
+  scan-slow:
+    steps:
+      - name: Wait so scan-fast finishes first
+        uses: docker://alpine:latest
+        shell: sh
+        run: sleep 150
+      - id: make-input
+        name: Emit subject (high=1)
+        uses: docker://alpine:latest
+        env:
+          REPO: ${{ cloudbees.scm.repositoryUrl }}
+          COMMIT: ${{ cloudbees.scm.sha }}
+        shell: sh
+        run: |
+          cat > "$CLOUDBEES_OUTPUTS/policy-subject" << EOF
+          [{
+            "type": "vulnerability_scan",
+            "data": { "summary": { "by_severity": { "total": 1, "critical": 0, "high": 1, "medium": 0, "low": 0 } } },
+            "meta": [{
+              "tool": "Mock Scanner (scan-slow)", "tool_version": "1.0", "tool_type": "vulnerability_scan",
+              "status": "COMPLETE", "scanned_at": "2026-08-06T09:00:00Z",
+              "target": { "type": "repository", "commit_sha": "${COMMIT}", "repo": "${REPO}" }
+            }]
+          }]
+          EOF
+
+  scan-fast:
+    steps:
+      - id: make-input
+        name: Emit subject (high=2)
+        uses: docker://alpine:latest
+        env:
+          REPO: ${{ cloudbees.scm.repositoryUrl }}
+          COMMIT: ${{ cloudbees.scm.sha }}
+        shell: sh
+        run: |
+          cat > "$CLOUDBEES_OUTPUTS/policy-subject" << EOF
+          [{
+            "type": "vulnerability_scan",
+            "data": { "summary": { "by_severity": { "total": 2, "critical": 0, "high": 2, "medium": 0, "low": 0 } } },
+            "meta": [{
+              "tool": "Mock Scanner (scan-fast)", "tool_version": "1.0", "tool_type": "vulnerability_scan",
+              "status": "COMPLETE", "scanned_at": "2026-08-06T09:00:00Z",
+              "target": { "type": "repository", "commit_sha": "${COMMIT}", "repo": "${REPO}" }
+            }]
+          }]
+          EOF
+
+  scan-late:
+    needs: [scan-slow, scan-fast]
+    steps:
+      - name: Wait so the new evaluation lands during polling
+        uses: docker://alpine:latest
+        shell: sh
+        run: sleep 60
+      - id: make-input
+        name: Emit subject (high=3)
+        uses: docker://alpine:latest
+        env:
+          REPO: ${{ cloudbees.scm.repositoryUrl }}
+          COMMIT: ${{ cloudbees.scm.sha }}
+        shell: sh
+        run: |
+          cat > "$CLOUDBEES_OUTPUTS/policy-subject" << EOF
+          [{
+            "type": "vulnerability_scan",
+            "data": { "summary": { "by_severity": { "total": 3, "critical": 0, "high": 3, "medium": 0, "low": 0 } } },
+            "meta": [{
+              "tool": "Mock Scanner (scan-late)", "tool_version": "1.0", "tool_type": "vulnerability_scan",
+              "status": "COMPLETE", "scanned_at": "2026-08-06T09:00:00Z",
+              "target": { "type": "repository", "commit_sha": "${COMMIT}", "repo": "${REPO}" }
+            }]
+          }]
+          EOF
+
+  keep-alive:
+    needs: scan-late
+    steps:
+      - name: Keep run in progress so the UI keeps polling
+        uses: docker://alpine:latest
+        shell: sh
+        run: sleep 120
+      - id: make-input
+        name: Emit subject (high=4) so the policy does not flag it missing
+        uses: docker://alpine:latest
+        shell: sh
+        run: |
+          cat > "$CLOUDBEES_OUTPUTS/policy-subject" << EOF
+          [{
+            "type": "vulnerability_scan",
+            "data": { "summary": { "by_severity": { "total": 4, "critical": 0, "high": 4, "medium": 0, "low": 0 } } },
+            "meta": [{ "tool": "Mock Scanner (keep-alive)", "tool_version": "1.0", "tool_type": "vulnerability_scan", "status": "COMPLETE" }]
+          }]
+          EOF
