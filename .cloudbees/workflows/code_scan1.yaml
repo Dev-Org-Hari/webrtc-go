@@ -3,7 +3,10 @@ kind: workflow
 name:  scan
 
 on:
-  workflow_dispatch: {}
+  push:
+    branches:
+      - "**"
+  workflow_dispatch:
 permissions:
   scm-token-own: read
   scm-token-org: read
